@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero">
+    <h1 class="hero-title">Model Performance & Comparison</h1>
+    
+    <div class="hero-card" style="margin-bottom: 2rem;">
+        <h2 style="margin-bottom: 1.5rem; text-align: center;">Algorithm Comparison Metrics</h2>
+        
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 2rem; text-align: left;">
+            <thead>
+                <tr style="border-bottom: 2px solid rgba(255,255,255,0.15);">
+                    <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Algorithm</th>
+                    <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Test Accuracy</th>
+                    <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">F1-Score</th>
+                    <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for model_name, metrics in model_stats.items() %}
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+                    <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ model_name }}</td>
+                    <td style="padding: 1rem 0.5rem;">{{ "%.4f"|format(metrics.accuracy) }}</td>
+                    <td style="padding: 1rem 0.5rem;">{{ "%.4f"|format(metrics.f1) }}</td>
+                    <td style="padding: 1rem 0.5rem;">
+                        {% if model_name == best_model_name %}
+                            <span style="background: rgba(0, 230, 118, 0.15); color: var(--success-color); padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600;">Best Model (Saved)</span>
+                        {% else %}
+                            <span style="background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.85rem;">Evaluated</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <div style="text-align: center; margin-top: 1rem;">
+            <h3 style="margin-bottom: 1.5rem; color: var(--text-secondary);">Performance Visualization</h3>
+            <img src="{{ url_for('static', filename='images/model_comparison.png') }}" alt="Model Comparison Plot" style="max-width: 100%; border-radius: 12px; border: 1px solid var(--card-border); box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+        </div>
+    </div>
+</div>
+{% endblock %}

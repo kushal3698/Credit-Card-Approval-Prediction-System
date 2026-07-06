@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero">
+    <h1 class="hero-title">IBM Watson Machine Learning Integration</h1>
+    
+    <div class="hero-card">
+        <h2 style="margin-bottom: 1rem;">Deployment Status</h2>
+        
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <span style="font-weight: 600;">WML API Connection:</span>
+                {% if watson_configured %}
+                    <span style="background: rgba(0, 230, 118, 0.15); color: var(--success-color); padding: 0.2rem 0.6rem; border-radius: 4px; font-weight: 600; font-size: 0.9rem;">Connected (Active)</span>
+                {% else %}
+                    <span style="background: rgba(255, 165, 0, 0.15); color: orange; padding: 0.2rem 0.6rem; border-radius: 4px; font-weight: 600; font-size: 0.9rem;">Simulated (Local Mock Mode)</span>
+                {% endif %}
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <span style="font-weight: 600;">Cloud Endpoint URL:</span>
+                <code style="background: rgba(0,0,0,0.3); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.9rem; word-break: break-all;">
+                    {{ watson_endpoint }}
+                </code>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-weight: 600;">Space ID:</span>
+                <code style="background: rgba(0,0,0,0.3); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.9rem;">
+                    {{ space_id if space_id else "simulated-space-id-42-xyz" }}
+                </code>
+            </div>
+        </div>
+
+        <h3 style="margin-bottom: 1rem;">Configuring Live Watson ML Cloud Pipeline</h3>
+        <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.5rem;">
+            To deploy this credit scoring model to IBM Cloud for scalable, real-time prediction service:
+        </p>
+        <ol style="color: var(--text-secondary); line-height: 1.6; padding-left: 1.5rem; margin-bottom: 2rem;">
+            <li>Create an IBM Cloud account and provision a Watson Machine Learning service instance.</li>
+            <li>Define a Deployment Space in Watson Studio.</li>
+            <li>Add your WML API Key, Space ID, and Cloud URL to your <code>.env</code> file.</li>
+            <li>Run the deployment pipeline: <code>python deploy_wml.py</code>.</li>
+        </ol>
+
+        <div style="text-align: center;">
+            <a href="/" class="back-btn">Go to Dashboard</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

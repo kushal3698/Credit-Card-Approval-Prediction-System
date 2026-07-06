@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero">
+    <h1 class="hero-title">Credit Prediction Result</h1>
+    
+    <div class="hero-card result-card">
+        <div class="result-badge {% if prediction_text == 'Credit Card Approved' %}result-approved{% else %}result-rejected{% endif %}">
+            {{ prediction_text }}
+        </div>
+        
+        <div class="result-details">
+            {% if prediction_text == 'Credit Card Approved' %}
+                <p>Congratulations! Based on the model evaluation, the applicant's credit history and financial profile demonstrate low credit risk, qualifying them for approval.</p>
+            {% else %}
+                <p>The application has been flagged as high credit risk due to historical past-due loan records or insufficient financial buffers. Immediate approval is not recommended.</p>
+            {% endif %}
+        </div>
+        
+        <a href="/" class="back-btn">Calculate Another Applicant</a>
+    </div>
+</div>
+{% endblock %}

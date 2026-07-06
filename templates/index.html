@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero">
+    <h1 class="hero-title">Credit Card Approval Prediction</h1>
+    
+    <div class="hero-card">
+        <form action="/predict" method="POST" class="form-grid">
+            
+            <!-- 1. GENDER -->
+            <div class="input-box">
+                <label for="gender">Gender</label>
+                <select name="gender" id="gender" required>
+                    <option value="0">Female</option>
+                    <option value="1">Male</option>
+                </select>
+            </div>
+            
+            <!-- 2. OWN CAR -->
+            <div class="input-box">
+                <label for="own_car">Own Car or Not</label>
+                <select name="own_car" id="own_car" required>
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </div>
+            
+            <!-- 3. OWN REALSTATE -->
+            <div class="input-box">
+                <label for="own_realty">Own Realstate</label>
+                <select name="own_realty" id="own_realty" required>
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </div>
+            
+            <!-- 4. TOTAL ANUAL INCOME -->
+            <div class="input-box">
+                <label for="income">Total Anual Income</label>
+                <input type="number" step="any" name="income" id="income" placeholder="Enter income" value="50000" required>
+            </div>
+            
+            <!-- 5. TYPE OF INCOME -->
+            <div class="input-box">
+                <label for="income_type">Type of Income</label>
+                <select name="income_type" id="income_type" required>
+                    <option value="4">Working</option>
+                    <option value="0">Commercial Associate</option>
+                    <option value="1">Pensioner</option>
+                    <option value="2">State Servant</option>
+                    <option value="3">Student</option>
+                </select>
+            </div>
+            
+            <!-- 6. EDUCATION -->
+            <div class="input-box">
+                <label for="education">Education</label>
+                <select name="education" id="education" required>
+                    <option value="1">Higher education</option>
+                    <option value="4">Secondary / secondary special</option>
+                    <option value="2">Incomplete higher</option>
+                    <option value="3">Lower secondary</option>
+                    <option value="0">Academic degree</option>
+                </select>
+            </div>
+            
+            <!-- 7. FAMILY STATUS -->
+            <div class="input-box">
+                <label for="family_status">Family Status</label>
+                <select name="family_status" id="family_status" required>
+                    <option value="1">Married</option>
+                    <option value="0">Civil marriage</option>
+                    <option value="2">Separated</option>
+                    <option value="3">Single / not married</option>
+                    <option value="4">Widow</option>
+                </select>
+            </div>
+            
+            <!-- 8. TYPE OF HOUSING -->
+            <div class="input-box">
+                <label for="housing_type">Type of Housing</label>
+                <select name="housing_type" id="housing_type" required>
+                    <option value="1">House / apartment</option>
+                    <option value="4">Rented apartment</option>
+                    <option value="2">Municipal apartment</option>
+                    <option value="5">With parents</option>
+                    <option value="3">Office apartment</option>
+                    <option value="0">Co-op apartment</option>
+                </select>
+            </div>
+            
+            <!-- 9. DAYS BIRTH -->
+            <div class="input-box">
+                <label for="days_birth">Days Birth (Age in Years)</label>
+                <input type="number" step="any" name="days_birth" id="days_birth" placeholder="e.g. 29.33" value="29.334247" required>
+            </div>
+            
+            <!-- 10. DAYS EMPLOYED -->
+            <div class="input-box">
+                <label for="days_employed">Days Employed (Years)</label>
+                <input type="number" step="any" name="days_employed" id="days_employed" placeholder="e.g. -2.09" value="-2.095890" required>
+            </div>
+            
+            <!-- 11. FAMILY MEMBERS -->
+            <div class="input-box">
+                <label for="family_members">Family Members</label>
+                <input type="number" name="family_members" id="family_members" placeholder="Enter count" value="2" required>
+            </div>
+            
+            <!-- 12. EMI PAID OFF -->
+            <div class="input-box">
+                <label for="emi_paid_off">EMI Paid Off (Months)</label>
+                <input type="number" name="emi_paid_off" id="emi_paid_off" placeholder="Enter months" value="4" required>
+            </div>
+            
+            <!-- 13. EMI OF PASTDUES -->
+            <div class="input-box">
+                <label for="emi_pastdues">EMI of Pastdues (Months)</label>
+                <input type="number" name="emi_pastdues" id="emi_pastdues" placeholder="Enter months" value="1" required>
+            </div>
+            
+            <!-- 14. NUMBER OF LOANS -->
+            <div class="input-box">
+                <label for="number_of_loans">Number of Loans (Total)</label>
+                <input type="number" name="number_of_loans" id="number_of_loans" placeholder="Enter count" value="2" required>
+            </div>
+            
+            <button type="submit" class="submit-btn">Predict</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
