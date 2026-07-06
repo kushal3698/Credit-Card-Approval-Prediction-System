@@ -161,6 +161,15 @@ def predict():
         flash(f"Error executing prediction: {str(e)}", "error")
         return redirect(url_for('home'))
 
+# Prediction History page
+@app.route('/history')
+def history():
+    predictions = db.session.query(Approval_Prediction, Applicant_Details, Credit_History)\
+        .join(Applicant_Details, Approval_Prediction.ApplicantID == Applicant_Details.ApplicantID)\
+        .outerjoin(Credit_History, Applicant_Details.ApplicantID == Credit_History.ApplicantID)\
+        .order_by(Approval_Prediction.PredictionID.desc()).all()
+    return render_template('history.html', predictions=predictions)
+
 # Metrics page
 @app.route('/metrics')
 def metrics():
@@ -185,4 +194,4 @@ def watson():
                            space_id=space_id)
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    app.run(debug=True, host='0.0.0.0', port=5000)

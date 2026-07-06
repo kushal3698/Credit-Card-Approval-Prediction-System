@@ -183,7 +183,7 @@ X = train_df[feature_cols].copy()
 y = train_df['STATUS_BIN'].astype(int)
 
 # Train-Test Split
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42, stratify=y)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 
 print(f"\nTrain set size: {X_train.shape}, Test set size: {X_test.shape}")
 print(f"Class distribution: \n{y.value_counts(normalize=True)}")

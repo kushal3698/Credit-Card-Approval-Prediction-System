@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero" style="max-width: 1200px; margin: 0 auto;">
+    <h1 class="hero-title">Prediction History</h1>
+    
+    <div class="hero-card" style="padding: 1.5rem; overflow-x: auto;">
+        <h2 style="margin-bottom: 1.5rem; text-align: center;">Past Calculations Log</h2>
+        
+        {% if predictions %}
+            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem;">
+                <thead>
+                    <tr style="border-bottom: 2px solid rgba(255,255,255,0.15);">
+                        <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">ID</th>
+                        <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Applicant Details</th>
+                        <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Annual Income</th>
+                        <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Age / Employed</th>
+                        <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Pastdues (Months)</th>
+                        <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Result</th>
+                        <th style="padding: 1rem 0.5rem; color: var(--text-secondary);">Risk Level</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pred, app, hist in predictions %}
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.08); transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='none'">
+                        <td style="padding: 1rem 0.5rem; font-weight: bold; color: var(--text-secondary);">#{{ pred.PredictionID }}</td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <div style="font-weight: 600;">{{ app.Gender }} | {{ app.IncomeType }}</div>
+                            <div style="font-size: 0.85rem; color: var(--text-secondary);">Car: {{ app.OwnCar }} | Realty: {{ app.OwnRealty }}</div>
+                        </td>
+                        <td style="padding: 1rem 0.5rem; font-weight: 600; color: #fff;">${{ "{:,.2f}".format(app.IncomeTotal) }}</td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <div>{{ "%.1f"|format(app.BirthDays / 365.25) }} yrs old</div>
+                            <div style="font-size: 0.85rem; color: var(--text-secondary);">{{ "%.1f"|format(app.EmploymentDays / 365.25) }} yrs employed</div>
+                        </td>
+                        <td style="padding: 1rem 0.5rem; font-weight: 600; text-align: center;">
+                            {{ -hist.MonthsBalance if hist else "0" }}
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            {% if pred.ApprovalResult == 'Credit Card Approved' %}
+                                <span style="background: rgba(0, 230, 118, 0.15); color: var(--success-color); padding: 0.25rem 0.6rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600;">Approved</span>
+                            {% else %}
+                                <span style="background: rgba(255, 23, 68, 0.15); color: var(--danger-color); padding: 0.25rem 0.6rem; border-radius: 4px; font-size: 0.85rem; font-weight: 600;">Rejected</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            {% if pred.RiskCategory == 'Low Risk' %}
+                                <span style="color: var(--success-color); font-weight: 600;">{{ pred.RiskCategory }}</span>
+                            {% elif pred.RiskCategory == 'Medium Risk' %}
+                                <span style="color: orange; font-weight: 600;">{{ pred.RiskCategory }}</span>
+                            {% else %}
+                                <span style="color: var(--danger-color); font-weight: 600;">{{ pred.RiskCategory }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div style="text-align: center; padding: 3rem 1rem; color: var(--text-secondary);">
+                <p style="font-size: 1.1rem; margin-bottom: 1.5rem;">No predictions logged in the database yet.</p>
+                <a href="/" class="back-btn" style="display: inline-block;">Make Your First Prediction</a>
+            </div>
+        {% endif %}
+        
+        <div style="text-align: center; margin-top: 2rem;">
+            <a href="/" class="back-btn">Go to Prediction Form</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
