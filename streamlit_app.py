@@ -4,47 +4,132 @@ import numpy as np
 import pandas as pd
 import os
 import requests
+import sqlite3
 
 # Set page style and layout
 st.set_page_config(
     page_title="SmartBridge - Credit Card Approval Predictor",
     page_icon="💳",
-    layout="centered",
+    layout="wide",
     initial_sidebar_state="collapsed"
 )
 
-# Custom Premium Styling
+# Custom Premium Styling to mimic your Flask UI exactly
 st.markdown("""
 <style>
-    .main {
-        background-color: #0d1117;
-        color: #c9d1d9;
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+    
+    /* Hide Streamlit default branding & menus */
+    #MainMenu {visibility: hidden;}
+    header {visibility: hidden;}
+    footer {visibility: hidden;}
+    
+    /* Global App Background */
+    .stApp {
+        background: radial-gradient(circle at 15% 15%, #0d1625 0%, #06090e 100%) !important;
+        font-family: 'Outfit', sans-serif !important;
+        color: #c5d1e8 !important;
     }
-    .stButton>button {
-        background: linear-gradient(135deg, #00e676, #00b0ff);
-        color: white;
-        font-weight: bold;
-        border: none;
-        padding: 0.6rem 2rem;
-        border-radius: 8px;
-        transition: 0.3s;
-        width: 100%;
+    
+    /* Navigation Bar */
+    .nav-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.8rem 4rem;
+        background: rgba(13, 22, 37, 0.7);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        margin-bottom: 2rem;
+        position: sticky;
+        top: 0;
+        z-index: 999;
     }
-    .stButton>button:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 5px 15px rgba(0, 230, 118, 0.4);
+    
+    .nav-logo {
+        color: #0090ff !important;
+        font-size: 1.5rem;
+        font-weight: 700;
+        text-decoration: none;
     }
-    .card {
-        background-color: #161b22;
-        padding: 1.5rem;
-        border-radius: 12px;
-        border: 1px solid #30363d;
-        margin-bottom: 1.5rem;
+    
+    /* Form Inputs Custom Styling */
+    div[data-baseweb="select"], div[data-baseweb="input"] {
+        background-color: #111827 !important;
+        border: 1px solid #1f2937 !important;
+        border-radius: 8px !important;
     }
-    h1, h2, h3 {
+    
+    input, select, div[role="listbox"] {
         color: #ffffff !important;
+        background-color: #111827 !important;
+    }
+    
+    label {
+        color: #9ca3af !important;
+        font-size: 0.85rem !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.05em !important;
+        font-weight: 600 !important;
+        margin-bottom: 0.4rem !important;
+    }
+
+    /* Cards */
+    .card {
+        background: #111827;
+        border: 1px solid #1f2937;
+        border-radius: 12px;
+        padding: 2rem;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+    
+    /* Prediction Badges */
+    .badge-approved {
+        background: rgba(16, 185, 129, 0.15);
+        color: #10b981;
+        padding: 0.25rem 0.6rem;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        display: inline-block;
+    }
+    
+    .badge-rejected {
+        background: rgba(239, 68, 68, 0.15);
+        color: #ef4444;
+        padding: 0.25rem 0.6rem;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        display: inline-block;
+    }
+    
+    /* Custom Table Styling */
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        color: #c5d1e8;
+    }
+    th {
+        color: #9ca3af !important;
+        font-weight: 600;
+        border-bottom: 2px solid #1f2937;
+        padding: 1rem 0.5rem !important;
+    }
+    td {
+        padding: 1rem 0.5rem !important;
+        border-bottom: 1px solid #1f2937;
+        vertical-align: middle;
     }
 </style>
+""", unsafe_allow_html=True)
+
+# Navigation Bar Layout
+st.markdown("""
+<div class="nav-container">
+    <a href="#" class="nav-logo">SmartBridge</a>
+    <div style="font-size: 0.95rem; color: #9ca3af;">Credit Card Approval Prediction Dashboard</div>
+</div>
 """, unsafe_allow_html=True)
 
 # Load best performing model
@@ -57,12 +142,12 @@ def load_model():
 
 model_data = load_model()
 
+# Retrieve configurations
 def get_wml_config():
     apikey = None
     space_id = None
     wml_url = "https://us-south.ml.cloud.ibm.com"
     
-    # Try Streamlit secrets first
     try:
         if "WATSON_APIKEY" in st.secrets:
             apikey = st.secrets["WATSON_APIKEY"]
@@ -73,7 +158,6 @@ def get_wml_config():
     except Exception:
         pass
         
-    # Fallback to environment variables
     if not apikey:
         apikey = os.getenv("WATSON_APIKEY")
     if not space_id:
@@ -83,11 +167,12 @@ def get_wml_config():
         
     return apikey, space_id, wml_url.rstrip('/')
 
+# Predict using Watson ML REST API
 def predict_wml(features):
     apikey, space_id, wml_url = get_wml_config()
     
     if not apikey or not space_id:
-        return None  # Fallback to local model
+        return None
         
     try:
         # Get IAM Token
@@ -98,7 +183,7 @@ def predict_wml(features):
         token_response.raise_for_status()
         token = token_response.json()["access_token"]
         
-        # Call deployment scoring endpoint (using active London deployment ID)
+        # Call London deployment scoring endpoint
         scoring_url = f"{wml_url}/ml/v4/deployments/019f3715-1dbb-71b7-8809-c5fdf0338ac3/predictions?version=2021-05-01"
         scoring_headers = {
             "Content-Type": "application/json",
@@ -128,219 +213,362 @@ def predict_wml(features):
         print(f"IBM Watson ML API error: {str(e)}")
         return None
 
-# Navigation
-st.title("💳 SmartBridge")
-st.subheader("Credit Card Approval Prediction System")
+# Load predictions from SQLite database
+def load_db_predictions():
+    if not os.path.exists("instance/creditcard.db"):
+        return []
+    try:
+        conn = sqlite3.connect("instance/creditcard.db")
+        cursor = conn.cursor()
+        query = """
+            SELECT p.PredictionID, d.Gender, d.IncomeType, d.OwnCar, d.OwnRealty, d.IncomeTotal, d.BirthDays, d.EmploymentDays, h.MonthsBalance, p.ApprovalResult, p.RiskCategory
+            FROM approval__prediction p
+            JOIN applicant__details d ON p.ApplicantID = d.ApplicantID
+            LEFT JOIN credit__history h ON d.ApplicantID = h.ApplicantID
+            ORDER BY p.PredictionID DESC
+        """
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        conn.close()
+        return rows
+    except Exception as e:
+        print(f"Database error: {str(e)}")
+        return []
 
-tab1, tab2, tab3, tab4 = st.tabs([
-    "📋 Prediction Form", 
-    "📊 Model Metrics", 
-    "☁️ Watson ML Status", 
-    "📜 Session History"
-])
+# Sidebar Navigation styled horizontally
+page = st.sidebar.radio("Navigation", ["Prediction Form", "Prediction History", "Model Metrics", "Watson ML Status"])
 
-# Initialize session history list if not present
-if "history" not in st.session_state:
-    st.session_state.history = []
+# CSS to style sidebar choices and hide default header
+st.markdown("""
+<style>
+    /* Styling Streamlit sidebar navigation choices */
+    div[data-testid="stSidebar"] {
+        background-color: #0b0f17 !important;
+        border-right: 1px solid #1f2937 !important;
+    }
+</style>
+""", unsafe_allow_html=True)
 
-# --- TAB 1: PREDICTION FORM ---
-with tab1:
-    st.write("Enter the applicant details below to run a real-time evaluation using our machine learning model.")
+# ----------------- PAGE 1: PREDICTION FORM -----------------
+if page == "Prediction Form":
+    st.markdown("<h2 style='text-align: center; margin-bottom: 2rem;'>Credit Card Approval Prediction</h2>", unsafe_allow_html=True)
     
-    with st.form("applicant_form"):
-        col1, col2 = st.columns(2)
+    col_left, col_mid, col_right = st.columns([1, 4, 1])
+    
+    with col_mid:
+        with st.form("prediction_form"):
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                gender = st.selectbox("Gender", ["Female", "Male"])
+                own_realty = st.selectbox("Own Real Estate?", ["Yes", "No"])
+                income_type = st.selectbox("Type of Income", ["Working", "Commercial associate", "Pensioner", "State servant", "Student"])
+                family_status = st.selectbox("Family Status", ["Married", "Civil marriage", "Separated", "Single / not married", "Widow"])
+                age = st.number_input("Age in Years", min_value=18.0, max_value=100.0, value=29.334247, step=0.01, format="%.6f")
+                family_members = st.number_input("Family Members", min_value=1, value=2, step=1)
+                emi_pastdues = st.number_input("EMI of Pastdues (Months)", min_value=0, value=1, step=1)
+                
+            with col2:
+                own_car = st.selectbox("Own Car or Not?", ["Yes", "No"])
+                income = st.number_input("Total Annual Income ($)", min_value=0.0, value=50000.0, step=1000.0)
+                education = st.selectbox("Education", ["Secondary / secondary special", "Higher education", "Incomplete higher", "Lower secondary", "Academic degree"])
+                housing_type = st.selectbox("Type of Housing", ["House / apartment", "Rented apartment", "Municipal apartment", "With parents", "Office apartment", "Co-op apartment"])
+                employed = st.number_input("Days Employed (Years)", min_value=-60.0, max_value=60.0, value=-2.095890, step=0.01, format="%.6f")
+                emi_paid = st.number_input("EMI Paid Off (Months)", min_value=0, value=4, step=1)
+                loans = st.number_input("Number of Loans (Total)", min_value=0, value=2, step=1)
+                
+            st.markdown("<br>", unsafe_allow_html=True)
+            submit_btn = st.form_submit_button("Predict")
+            
+        if submit_btn:
+            apikey, space_id, wml_url = get_wml_config()
+            watson_configured = bool(apikey and space_id)
+            
+            if model_data is None and not watson_configured:
+                st.error("Error: Neither Watson ML Cloud nor a local fallback model (`model.pkl`) was found. Please check configurations.")
+            else:
+                # Map values back to encoded floats
+                gender_encoded = 1.0 if gender == "Male" else 0.0
+                car_encoded = 1.0 if own_car == "Yes" else 0.0
+                realty_encoded = 1.0 if own_realty == "Yes" else 0.0
+                
+                income_mapping = {"Commercial associate": 0.0, "Pensioner": 1.0, "State servant": 2.0, "Student": 3.0, "Working": 4.0}
+                education_mapping = {"Academic degree": 0.0, "Higher education": 1.0, "Incomplete higher": 2.0, "Lower secondary": 3.0, "Secondary / secondary special": 4.0}
+                family_mapping = {"Civil marriage": 0.0, "Married": 1.0, "Separated": 2.0, "Single / not married": 3.0, "Widow": 4.0}
+                housing_mapping = {"Co-op apartment": 0.0, "House / apartment": 1.0, "Municipal apartment": 2.0, "Office apartment": 3.0, "Rented apartment": 4.0, "With parents": 5.0}
+                
+                input_vector = [
+                    gender_encoded,
+                    car_encoded,
+                    realty_encoded,
+                    float(income),
+                    income_mapping[income_type],
+                    education_mapping[education],
+                    family_mapping[family_status],
+                    housing_mapping[housing_type],
+                    abs(float(age)),
+                    abs(float(employed)),
+                    float(family_members),
+                    float(emi_paid),
+                    float(emi_pastdues),
+                    float(loans)
+                ]
+                
+                # Predict
+                prediction = predict_wml(input_vector)
+                
+                if prediction is None:
+                    if model_data is not None:
+                        model = model_data["model"]
+                        prediction = model.predict(np.array([input_vector]))[0]
+                    else:
+                        prediction = None
+                
+                # Risk Mapping
+                if emi_pastdues == 0:
+                    risk = "Low Risk"
+                    risk_color = "#10b981"
+                elif emi_pastdues == 1:
+                    risk = "Medium Risk"
+                    risk_color = "orange"
+                else:
+                    risk = "High Risk"
+                    risk_color = "#ef4444"
+                    
+                # Save calculation to local SQLite database if running locally
+                try:
+                    conn = sqlite3.connect("instance/creditcard.db")
+                    cursor = conn.cursor()
+                    
+                    # 1. Insert applicant details
+                    cursor.execute("""
+                        INSERT INTO applicant__details (UserID, Gender, OwnCar, OwnRealty, IncomeTotal, IncomeType, EducationType, FamilyStatus, HousingType, BirthDays, EmploymentDays, ChildrenCount, FamilyMembersCount)
+                        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    """, (
+                        gender, own_car, own_realty, income, income_type, education, family_status, housing_type, 
+                        int(abs(age) * 365.25), int(abs(employed) * 365.25), family_members
+                    ))
+                    applicant_id = cursor.lastrowid
+                    
+                    # 2. Insert credit record representation
+                    cursor.execute("""
+                        INSERT INTO credit__history (ApplicantID, MonthsBalance, PaymentStatus, OverdueStatus)
+                        VALUES (?, ?, ?, ?)
+                    """, (
+                        applicant_id, -int(loans), 'C' if emi_pastdues == 0 else '1', 
+                        'No Overdue' if emi_pastdues == 0 else f"{int(emi_pastdues)} months past due"
+                    ))
+                    
+                    # 3. Insert prediction results
+                    result_text = "Credit Card Approved" if prediction == 1 else "Credit Card Rejected"
+                    cursor.execute("""
+                        INSERT INTO approval__prediction (ApplicantID, ModelID, ApprovalResult, RiskCategory, DateCalculated)
+                        VALUES (?, 1, ?, ?, datetime('now'))
+                    """, (applicant_id, result_text, risk))
+                    
+                    conn.commit()
+                    conn.close()
+                except Exception as e:
+                    print(f"Skipped database logging: {str(e)}")
+                
+                # Output Results Card
+                st.markdown("<br>", unsafe_allow_html=True)
+                if prediction == 1:
+                    st.markdown(f"""
+                    <div style="background: #111827; border: 1px solid #1f2937; border-left: 5px solid #10b981; border-radius: 12px; padding: 2rem; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
+                        <h2 style="color: #10b981 !important; margin-bottom: 0.5rem;">CREDIT CARD APPROVED</h2>
+                        <p style="color: #c5d1e8; font-size: 1rem; max-width: 600px; margin: 0 auto 1.5rem auto;">Congratulations! Based on the model evaluation, the applicant's credit history and financial profile demonstrate low credit risk, qualifying them for approval.</p>
+                        <p style="font-weight: 600;">Risk Category: <span style="color: {risk_color};">{risk}</span></p>
+                    </div>
+                    """, unsafe_allow_html=True)
+                else:
+                    st.markdown(f"""
+                    <div style="background: #111827; border: 1px solid #1f2937; border-left: 5px solid #ef4444; border-radius: 12px; padding: 2rem; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
+                        <h2 style="color: #ef4444 !important; margin-bottom: 0.5rem;">CREDIT CARD REJECTED</h2>
+                        <p style="color: #c5d1e8; font-size: 1rem; max-width: 600px; margin: 0 auto 1.5rem auto;">Unfortunately, the model evaluation has flagged this applicant profile as presenting an elevated credit risk based on past payment histories.</p>
+                        <p style="font-weight: 600;">Risk Category: <span style="color: {risk_color};">{risk}</span></p>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+# ----------------- PAGE 2: PREDICTION HISTORY -----------------
+elif page == "Prediction History":
+    st.markdown("<h2 style='text-align: center; margin-bottom: 2rem;'>Prediction History</h2>", unsafe_allow_html=True)
+    
+    col_left, col_mid, col_right = st.columns([1, 10, 1])
+    
+    with col_mid:
+        db_rows = load_db_predictions()
         
-        with col1:
-            st.markdown("### Demographics & Financials")
-            gender = st.selectbox("Gender", ["Female", "Male"])
-            own_car = st.selectbox("Owns a Car?", ["No", "Yes"])
-            own_realty = st.selectbox("Owns Real Estate?", ["No", "Yes"])
-            income = st.number_input("Annual Income ($)", min_value=0.0, value=50000.0, step=1000.0)
+        if db_rows:
+            html_table = """
+            <div class="card" style="padding: 1.5rem; overflow-x: auto;">
+                <h3 style="margin-bottom: 1.5rem; text-align: center;">Past Calculations Log</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Applicant Details</th>
+                            <th>Annual Income</th>
+                            <th>Age / Employed</th>
+                            <th>Pastdues (Months)</th>
+                            <th>Result</th>
+                            <th>Risk Level</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            """
             
-            income_types = ["Working", "Commercial associate", "Pensioner", "State servant", "Student"]
-            income_type = st.selectbox("Income Category", income_types)
-            
-            education_types = [
-                "Secondary / secondary special", 
-                "Higher education", 
-                "Incomplete higher", 
-                "Lower secondary", 
-                "Academic degree"
-            ]
-            education = st.selectbox("Education Level", education_types)
-            
-            family_statuses = ["Married", "Civil marriage", "Separated", "Single / not married", "Widow"]
-            family_status = st.selectbox("Family Status", family_statuses)
-            
-        with col2:
-            st.markdown("### Profile & History")
-            housing_types = [
-                "House / apartment", 
-                "Rented apartment", 
-                "Municipal apartment", 
-                "With parents", 
-                "Office apartment", 
-                "Co-op apartment"
-            ]
-            housing_type = st.selectbox("Housing Type", housing_types)
-            age = st.number_input("Applicant Age (Years)", min_value=18.0, max_value=100.0, value=30.0, step=0.5)
-            employed = st.number_input("Years Employed", min_value=0.0, max_value=60.0, value=2.0, step=0.5)
-            family_members = st.number_input("Family Members Count", min_value=1, max_value=20, value=2)
-            
-            st.markdown("### Credit Bureau Record")
-            emi_paid = st.number_input("EMI Paid Off (Months)", min_value=0, value=4)
-            emi_pastdues = st.number_input("EMI of Pastdues (Months)", min_value=0, value=0)
-            loans = st.number_input("Number of Active Loans", min_value=0, value=2)
-            
-        submit_btn = st.form_submit_button("Submit Application")
+            for row in db_rows:
+                pred_id, gender_val, inc_type, own_car_val, own_realty_val, inc_total, birth_days, emp_days, months_bal, app_res, risk_cat = row
+                
+                # Parse Details
+                details = f"<div style='font-weight:600;'>{gender_val} | {inc_type}</div><div style='font-size:0.85rem; color:#9ca3af;'>Car: {own_car_val} | Realty: {own_realty_val}</div>"
+                income_str = f"${inc_total:,.2f}"
+                age_val = f"{(birth_days / 365.25):.1f} yrs old"
+                employed_val = f"{(emp_days / 365.25):.1f} yrs employed"
+                
+                past_dues_count = -months_bal if months_bal else 0
+                
+                result_badge = "<span class='badge-approved'>Approved</span>" if app_res == "Credit Card Approved" else "<span class='badge-rejected'>Rejected</span>"
+                
+                if risk_cat == "Low Risk":
+                    risk_span = "<span style='color:#10b981; font-weight:600;'>Low Risk</span>"
+                elif risk_cat == "Medium Risk":
+                    risk_span = "<span style='color:orange; font-weight:600;'>Medium Risk</span>"
+                else:
+                    risk_span = "<span style='color:#ef4444; font-weight:600;'>High Risk</span>"
+                
+                html_table += f"""
+                <tr>
+                    <td style="font-weight:bold; color:#9ca3af;">#{pred_id}</td>
+                    <td>{details}</td>
+                    <td style="font-weight:600;">{income_str}</td>
+                    <td>
+                        <div>{age_val}</div>
+                        <div style="font-size:0.85rem; color:#9ca3af;">{employed_val}</div>
+                    </td>
+                    <td style="text-align:center; font-weight:600;">{past_dues_count}</td>
+                    <td>{result_badge}</td>
+                    <td>{risk_span}</td>
+                </tr>
+                """
+                
+            html_table += """
+                    </tbody>
+                </table>
+            </div>
+            """
+            st.markdown(html_table, unsafe_allow_html=True)
+        else:
+            st.markdown("""
+            <div class="card" style="text-align:center; padding: 3rem 1rem;">
+                <p style="font-size: 1.1rem; color:#9ca3af; margin-bottom: 1.5rem;">No predictions logged in the database yet.</p>
+            </div>
+            """, unsafe_allow_html=True)
+
+# ----------------- PAGE 3: MODEL METRICS -----------------
+elif page == "Model Metrics":
+    st.markdown("<h2 style='text-align: center; margin-bottom: 2rem;'>Model Performance & Comparison</h2>", unsafe_allow_html=True)
+    
+    col_left, col_mid, col_right = st.columns([1, 8, 1])
+    
+    with col_mid:
+        st.markdown("""
+        <div class="card" style="margin-bottom: 2rem;">
+            <h3 style="text-align: center; margin-bottom: 1.5rem;">Algorithm Comparison Metrics</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Algorithm</th>
+                        <th>Test Accuracy</th>
+                        <th>F1-Score</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="font-weight:600;">Logistic Regression</td>
+                        <td>1.0000</td>
+                        <td>1.0000</td>
+                        <td><span class="badge-approved">Best Model (Saved)</span></td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:600;">Random Forest</td>
+                        <td>1.0000</td>
+                        <td>1.0000</td>
+                        <td><span style="background: rgba(255,255,255,0.05); color:#c5d1e8; padding: 0.25rem 0.6rem; border-radius: 4px; font-size:0.85rem;">Evaluated</span></td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:600;">Decision Tree</td>
+                        <td>1.0000</td>
+                        <td>1.0000</td>
+                        <td><span style="background: rgba(255,255,255,0.05); color:#c5d1e8; padding: 0.25rem 0.6rem; border-radius: 4px; font-size:0.85rem;">Evaluated</span></td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:600;">Gradient Boosting</td>
+                        <td>1.0000</td>
+                        <td>1.0000</td>
+                        <td><span style="background: rgba(255,255,255,0.05); color:#c5d1e8; padding: 0.25rem 0.6rem; border-radius: 4px; font-size:0.85rem;">Evaluated</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        """, unsafe_allow_html=True)
         
-    if submit_btn:
+        # Display visual plot
+        st.markdown("<h3 style='text-align: center; margin-bottom: 1.5rem;'>Performance Visualization</h3>", unsafe_allow_html=True)
+        if os.path.exists("static/images/model_comparison.png"):
+            st.image("static/images/model_comparison.png", use_container_width=True)
+        else:
+            st.write("Comparison chart image not found.")
+
+# ----------------- PAGE 4: WATSON ML STATUS -----------------
+elif page == "Watson ML Status":
+    st.markdown("<h2 style='text-align: center; margin-bottom: 2rem;'>IBM Watson Machine Learning Integration</h2>", unsafe_allow_html=True)
+    
+    col_left, col_mid, col_right = st.columns([1, 6, 1])
+    
+    with col_mid:
         apikey, space_id, wml_url = get_wml_config()
         watson_configured = bool(apikey and space_id)
         
-        if model_data is None and not watson_configured:
-            st.error("Error: Neither Watson ML Cloud nor a local fallback model (`model.pkl`) was found. Please upload `model.pkl` or configure your secrets.")
+        if watson_configured:
+            status_badge = "<span style='color:#10b981; font-weight:bold;'>Connected (Active)</span>"
+            status_container = f"""
+            <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; padding: 1.2rem; border-radius: 8px; margin-bottom: 2rem;">
+                <div style="display:flex; justify-content:space-between;">
+                    <span style="font-weight:600;">WML API Connection:</span>
+                    {status_badge}
+                </div>
+            </div>
+            """
+            st.markdown(status_container, unsafe_allow_html=True)
+            st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/019f3715-1dbb-71b7-8809-c5fdf0338ac3/predictions", disabled=True)
+            st.text_input("Active Space ID:", space_id, disabled=True)
         else:
-            # Map values back to encoded floats
-            gender_encoded = 1.0 if gender == "Male" else 0.0
-            car_encoded = 1.0 if own_car == "Yes" else 0.0
-            realty_encoded = 1.0 if own_realty == "Yes" else 0.0
-            
-            # Label Encoder Mappings (Based on training pipeline classes)
-            income_mapping = {"Commercial associate": 0.0, "Pensioner": 1.0, "State servant": 2.0, "Student": 3.0, "Working": 4.0}
-            education_mapping = {"Academic degree": 0.0, "Higher education": 1.0, "Incomplete higher": 2.0, "Lower secondary": 3.0, "Secondary / secondary special": 4.0}
-            family_mapping = {"Civil marriage": 0.0, "Married": 1.0, "Separated": 2.0, "Single / not married": 3.0, "Widow": 4.0}
-            housing_mapping = {"Co-op apartment": 0.0, "House / apartment": 1.0, "Municipal apartment": 2.0, "Office apartment": 3.0, "Rented apartment": 4.0, "With parents": 5.0}
-            
-            input_vector = [
-                gender_encoded,
-                car_encoded,
-                realty_encoded,
-                float(income),
-                income_mapping[income_type],
-                education_mapping[education],
-                family_mapping[family_status],
-                housing_mapping[housing_type],
-                float(age),
-                float(employed),
-                float(family_members),
-                float(emi_paid),
-                float(emi_pastdues),
-                float(loans)
-            ]
-            
-            # Predict: Try live IBM Watson ML Cloud first, fallback to local model
-            prediction = predict_wml(input_vector)
-            
-            if prediction is None:
-                if model_data is not None:
-                    model = model_data["model"]
-                    prediction = model.predict(np.array([input_vector]))[0]
-                else:
-                    st.error("IBM Watson ML is offline, and no local fallback model (`model.pkl`) is available.")
-                    prediction = None
-            
-            # Determine Risk
-            if emi_pastdues == 0:
-                risk = "Low Risk"
-                risk_color = "#00e676"
-            elif emi_pastdues == 1:
-                risk = "Medium Risk"
-                risk_color = "orange"
-            else:
-                risk = "High Risk"
-                risk_color = "#ff1744"
-                
-            # Render Result
-            st.write("---")
-            if prediction == 1:
-                st.success("🎉 **CREDIT CARD APPROVED**")
-                st.markdown(f"""
-                <div class="card" style="border-left: 5px solid #00e676;">
-                    <h4>Application Decision: Approved</h4>
-                    <p>Congratulations! Based on the model evaluation, the applicant's credit history and financial profile demonstrate low credit risk, qualifying them for approval.</p>
-                    <p><b>Calculated Risk Level:</b> <span style="color:{risk_color}; font-weight:bold;">{risk}</span></p>
+            status_badge = "<span style='color:orange; font-weight:bold;'>Local Simulation Mode</span>"
+            status_container = f"""
+            <div style="background: rgba(251, 191, 36, 0.1); border: 1px solid orange; padding: 1.2rem; border-radius: 8px; margin-bottom: 2rem;">
+                <div style="display:flex; justify-content:space-between;">
+                    <span style="font-weight:600;">WML API Connection:</span>
+                    {status_badge}
                 </div>
-                """, unsafe_allow_html=True)
-                result_str = "Approved"
-            else:
-                st.error("❌ **CREDIT CARD REJECTED**")
-                st.markdown(f"""
-                <div class="card" style="border-left: 5px solid #ff1744;">
-                    <h4>Application Decision: Rejected</h4>
-                    <p>Unfortunately, the model evaluation has flagged this applicant profile as presenting an elevated credit risk based on past payment histories.</p>
-                    <p><b>Calculated Risk Level:</b> <span style="color:{risk_color}; font-weight:bold;">{risk}</span></p>
-                </div>
-                """, unsafe_allow_html=True)
-                result_str = "Rejected"
-                
-            # Log to session history
-            st.session_state.history.insert(0, {
-                "Gender": gender,
-                "Income": f"${income:,.2f}",
-                "Income Type": income_type,
-                "Age": f"{age:.1f}",
-                "Risk": risk,
-                "Result": result_str
-            })
-
-# --- TAB 2: MODEL METRICS ---
-with tab2:
-    st.markdown("### Algorithm Performance Comparison")
-    
-    # Render table matching evaluated metrics
-    metrics_data = pd.DataFrame({
-        "Algorithm": ["Logistic Regression", "Random Forest", "Decision Tree", "Gradient Boosting"],
-        "Test Accuracy": ["1.0000", "1.0000", "1.0000", "1.0000"],
-        "F1-Score": ["1.0000", "1.0000", "1.0000", "1.0000"],
-        "Status": ["Best Model (Saved)", "Evaluated", "Evaluated", "Evaluated"]
-    })
-    st.table(metrics_data)
-    
-    st.markdown("### Model Comparison Chart")
-    if os.path.exists("static/images/model_comparison.png"):
-        st.image("static/images/model_comparison.png", caption="Algorithm Accuracy vs F1-score comparison graph")
-    else:
-        st.write("Comparison chart image not found.")
-
-# --- TAB 3: WATSON ML STATUS ---
-with tab3:
-    st.markdown("### IBM Watson Machine Learning Integration")
-    
-    # Connection details
-    apikey, space_id, wml_url = get_wml_config()
-    watson_configured = bool(apikey and space_id)
-    
-    if watson_configured:
+            </div>
+            """
+            st.markdown(status_container, unsafe_allow_html=True)
+            st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/mock-id/predictions (Simulation)", disabled=True)
+            st.text_input("Active Space ID:", "No space connected", disabled=True)
+            
+        st.markdown("<br>", unsafe_allow_html=True)
         st.markdown("""
-        <div style="background: rgba(0, 230, 118, 0.1); border: 1px solid #00e676; padding: 1rem; border-radius: 8px; margin-bottom:1.5rem;">
-            <span style="color:#00e676; font-weight:bold;">● Connected (Active)</span>
+        <div class="card">
+            <h4>Configuring Live Watson ML Cloud Pipeline</h4>
+            <p style="color: #9ca3af; font-size: 0.95rem; line-height: 1.6;">To deploy this credit scoring model to IBM Cloud for scalable, real-time prediction service:</p>
+            <ol style="color: #9ca3af; font-size: 0.95rem; line-height: 1.8; padding-left: 1.2rem;">
+                <li>Create an IBM Cloud account and provision a Watson Machine Learning service instance.</li>
+                <li>Define a Deployment Space in Watson Studio.</li>
+                <li>Add your WML API Key, Space ID, and Cloud URL to your secrets configuration.</li>
+                <li>Run the deployment pipeline: <code>python deploy_wml.py</code>.</li>
+            </ol>
         </div>
         """, unsafe_allow_html=True)
-        st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/019f3715-1dbb-71b7-8809-c5fdf0338ac3/predictions", disabled=True)
-        st.text_input("Active Space ID:", space_id, disabled=True)
-    else:
-        st.markdown("""
-        <div style="background: rgba(255, 179, 0, 0.1); border: 1px solid orange; padding: 1rem; border-radius: 8px; margin-bottom:1.5rem;">
-            <span style="color:orange; font-weight:bold;">● Local Simulation Mode</span>
-        </div>
-        """, unsafe_allow_html=True)
-        st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/mock-id/predictions (Simulation)", disabled=True)
-        st.text_input("Active Space ID:", "No space connected", disabled=True)
-        
-    st.markdown("""
-    #### Configuring a Live Watson ML Pipeline:
-    1. Create an IBM Cloud account and provision a Watson Machine Learning service instance.
-    2. Define a Deployment Space in Watson Studio.
-    3. Add your WML API Key, Space ID, and Cloud URL to your secrets configuration.
-    4. Run `python deploy_wml.py` to publish the pipeline.
-    """)
-
-# --- TAB 4: SESSION HISTORY ---
-with tab4:
-    st.markdown("### Past Calculations Log")
-    if st.session_state.history:
-        history_df = pd.DataFrame(st.session_state.history)
-        st.dataframe(history_df, use_container_width=True)
-    else:
-        st.write("No predictions run in this session yet.")
