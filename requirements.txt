@@ -8,6 +8,5 @@ scikit-learn
 matplotlib
 seaborn
 python-dotenv
-ibm-watson-machine-learning
 gunicorn
 streamlit
