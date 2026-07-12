@@ -3,6 +3,7 @@ import pickle
 import numpy as np
 import pandas as pd
 import os
+import requests
 
 # Set page style and layout
 st.set_page_config(
@@ -55,6 +56,53 @@ def load_model():
     return None
 
 model_data = load_model()
+
+def predict_wml(features):
+    apikey = os.getenv('WATSON_APIKEY')
+    space_id = os.getenv('WATSON_SPACE_ID')
+    wml_url = os.getenv('WATSON_URL', 'https://us-south.ml.cloud.ibm.com').rstrip('/')
+    
+    if not apikey or not space_id:
+        return None  # Fallback to local model
+        
+    try:
+        # Get IAM Token
+        token_url = "https://iam.cloud.ibm.com/identity/token"
+        token_headers = { "Content-Type": "application/x-www-form-urlencoded" }
+        token_data = f"grant_type=urn:ibm:params:oauth:grant-type:apikey&apikey={apikey}"
+        token_response = requests.post(token_url, headers=token_headers, data=token_data, timeout=10)
+        token_response.raise_for_status()
+        token = token_response.json()["access_token"]
+        
+        # Call deployment scoring endpoint (using active London deployment ID)
+        scoring_url = f"{wml_url}/ml/v4/deployments/019f3715-1dbb-71b7-8809-c5fdf0338ac3/predictions?version=2021-05-01"
+        scoring_headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}"
+        }
+        
+        feature_names = [
+            "CODE_GENDER", "FLAG_OWN_CAR", "FLAG_OWN_REALTY", "AMT_INCOME_TOTAL",
+            "NAME_INCOME_TYPE", "NAME_EDUCATION_TYPE", "NAME_FAMILY_STATUS", "NAME_HOUSING_TYPE",
+            "AGE", "YEARS_EMPLOYED", "CNT_FAM_MEMBERS", "emi_paid_off", "emi_of_pastdues", "number_of_loans"
+        ]
+        
+        payload = {
+            "input_data": [{
+                "fields": feature_names,
+                "values": [features]
+            }]
+        }
+        
+        scoring_response = requests.post(scoring_url, json=payload, headers=scoring_headers, timeout=10)
+        scoring_response.raise_for_status()
+        
+        res_json = scoring_response.json()
+        prediction = res_json["predictions"][0]["values"][0][0]
+        return int(prediction)
+    except Exception as e:
+        print(f"IBM Watson ML API error: {str(e)}")
+        return None
 
 # Navigation
 st.title("💳 SmartBridge")
@@ -154,9 +202,12 @@ with tab1:
                 float(loans)
             ]
             
-            # Predict
-            model = model_data["model"]
-            prediction = model.predict(np.array([input_vector]))[0]
+            # Predict: Try live IBM Watson ML Cloud first, fallback to local model
+            prediction = predict_wml(input_vector)
+            
+            if prediction is None:
+                model = model_data["model"]
+                prediction = model.predict(np.array([input_vector]))[0]
             
             # Determine Risk
             if emi_pastdues == 0:
