@@ -188,24 +188,28 @@ st.markdown("""
         display: inline-block;
     }
     
-    /* Custom Table Styling */
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        color: #c5d1e8;
+    /* Custom Table Styling to override Streamlit defaults */
+    div[data-testid="stMarkdownContainer"] table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        color: #c5d1e8 !important;
+        background-color: transparent !important;
+        margin-top: 1rem !important;
     }
-    th {
+    div[data-testid="stMarkdownContainer"] th {
         color: #9ca3af !important;
-        font-weight: 600;
-        border-bottom: 2px solid #1f2937;
+        font-weight: 600 !important;
+        border-bottom: 2px solid #1f2937 !important;
         padding: 1rem 0.5rem !important;
-        text-align: left;
+        text-align: left !important;
+        background-color: transparent !important;
     }
-    td {
+    div[data-testid="stMarkdownContainer"] td {
         padding: 1rem 0.5rem !important;
-        border-bottom: 1px solid #1f2937;
-        vertical-align: middle;
-        text-align: left;
+        border-bottom: 1px solid #1f2937 !important;
+        vertical-align: middle !important;
+        text-align: left !important;
+        background-color: transparent !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -350,7 +354,7 @@ def load_db_predictions():
     session_rows = []
     if "history" in st.session_state:
         for idx, item in enumerate(st.session_state.history):
-            temp_id = f"Session-{len(rows) + len(st.session_state.history) - idx}"
+            temp_id = f"#{len(rows) + len(st.session_state.history) - idx}"
             session_rows.append((
                 temp_id,
                 item["Gender"],
@@ -554,7 +558,7 @@ with tab2:
                 pred_id, gender_val, inc_type, own_car_val, own_realty_val, inc_total, birth_days, emp_days, months_bal, app_res, risk_cat = row
                 
                 details = f"<div style='font-weight:600;'>{gender_val} | {inc_type}</div><div style='font-size:0.85rem; color:#9ca3af;'>Car: {own_car_val} | Realty: {own_realty_val}</div>"
-                income_str = f"${inc_total:,.2f}"
+                income_str = f"${float(inc_total):,.2f}"
                 age_val = f"{(birth_days / 365.25):.1f} yrs old"
                 employed_val = f"{(emp_days / 365.25):.1f} yrs employed"
                 
@@ -568,9 +572,11 @@ with tab2:
                 else:
                     risk_span = "<span style='color:#ef4444; font-weight:600;'>High Risk</span>"
                 
+                display_id = str(pred_id) if str(pred_id).startswith("#") else f"#{pred_id}"
+                
                 html_table += f"""
                 <tr>
-                    <td style="font-weight:bold; color:#9ca3af;">#{pred_id}</td>
+                    <td style="font-weight:bold; color:#9ca3af;">{display_id}</td>
                     <td>{details}</td>
                     <td style="font-weight:600;">{income_str}</td>
                     <td>
