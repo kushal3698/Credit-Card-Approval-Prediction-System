@@ -14,4 +14,5 @@ data/
 
 # Model exports and zip archives
 *.pkl
+!model.pkl
 *.zip

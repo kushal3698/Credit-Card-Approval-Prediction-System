@@ -195,8 +195,11 @@ with tab1:
         submit_btn = st.form_submit_button("Submit Application")
         
     if submit_btn:
-        if model_data is None:
-            st.error("Error: Trained model file `model.pkl` not found. Please run the training script first.")
+        apikey, space_id, wml_url = get_wml_config()
+        watson_configured = bool(apikey and space_id)
+        
+        if model_data is None and not watson_configured:
+            st.error("Error: Neither Watson ML Cloud nor a local fallback model (`model.pkl`) was found. Please upload `model.pkl` or configure your secrets.")
         else:
             # Map values back to encoded floats
             gender_encoded = 1.0 if gender == "Male" else 0.0
@@ -230,8 +233,12 @@ with tab1:
             prediction = predict_wml(input_vector)
             
             if prediction is None:
-                model = model_data["model"]
-                prediction = model.predict(np.array([input_vector]))[0]
+                if model_data is not None:
+                    model = model_data["model"]
+                    prediction = model.predict(np.array([input_vector]))[0]
+                else:
+                    st.error("IBM Watson ML is offline, and no local fallback model (`model.pkl`) is available.")
+                    prediction = None
             
             # Determine Risk
             if emi_pastdues == 0:
