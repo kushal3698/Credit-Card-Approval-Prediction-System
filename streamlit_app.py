@@ -14,6 +14,63 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
+# Initialize SQLite tables if they do not exist
+def init_db():
+    try:
+        os.makedirs("instance", exist_ok=True)
+        conn = sqlite3.connect("instance/creditcard.db")
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS applicant__details (
+                ApplicantID INTEGER PRIMARY KEY AUTOINCREMENT,
+                UserID INTEGER,
+                Gender TEXT,
+                OwnCar TEXT,
+                OwnRealty TEXT,
+                IncomeTotal REAL,
+                IncomeType TEXT,
+                EducationType TEXT,
+                FamilyStatus TEXT,
+                HousingType TEXT,
+                BirthDays INTEGER,
+                EmploymentDays INTEGER,
+                ChildrenCount INTEGER,
+                FamilyMembersCount INTEGER
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS credit__history (
+                HistoryID INTEGER PRIMARY KEY AUTOINCREMENT,
+                ApplicantID INTEGER,
+                MonthsBalance INTEGER,
+                PaymentStatus TEXT,
+                OverdueStatus TEXT,
+                FOREIGN KEY(ApplicantID) REFERENCES applicant__details(ApplicantID)
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS approval__prediction (
+                PredictionID INTEGER PRIMARY KEY AUTOINCREMENT,
+                ApplicantID INTEGER,
+                ModelID INTEGER,
+                ApprovalResult TEXT,
+                RiskCategory TEXT,
+                DateCalculated TEXT,
+                FOREIGN KEY(ApplicantID) REFERENCES applicant__details(ApplicantID)
+            )
+        """)
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"Database init error: {str(e)}")
+
+# Run DB initialization at startup
+init_db()
+
+# Initialize session history list if not present
+if "history" not in st.session_state:
+    st.session_state.history = []
+
 # Custom Premium Styling to mimic your Flask UI exactly
 st.markdown("""
 <style>
@@ -266,27 +323,48 @@ def predict_wml(features):
         print(f"IBM Watson ML API error: {str(e)}")
         return None
 
-# Load predictions from SQLite database
+# Load predictions from SQLite database and session memory
 def load_db_predictions():
-    if not os.path.exists("instance/creditcard.db"):
-        return []
-    try:
-        conn = sqlite3.connect("instance/creditcard.db")
-        cursor = conn.cursor()
-        query = """
-            SELECT p.PredictionID, d.Gender, d.IncomeType, d.OwnCar, d.OwnRealty, d.IncomeTotal, d.BirthDays, d.EmploymentDays, h.MonthsBalance, p.ApprovalResult, p.RiskCategory
-            FROM approval__prediction p
-            JOIN applicant__details d ON p.ApplicantID = d.ApplicantID
-            LEFT JOIN credit__history h ON d.ApplicantID = h.ApplicantID
-            ORDER BY p.PredictionID DESC
-        """
-        cursor.execute(query)
-        rows = cursor.fetchall()
-        conn.close()
-        return rows
-    except Exception as e:
-        print(f"Database error: {str(e)}")
-        return []
+    rows = []
+    
+    # Try reading from SQLite
+    if os.path.exists("instance/creditcard.db"):
+        try:
+            conn = sqlite3.connect("instance/creditcard.db")
+            cursor = conn.cursor()
+            query = """
+                SELECT p.PredictionID, d.Gender, d.IncomeType, d.OwnCar, d.OwnRealty, d.IncomeTotal, d.BirthDays, d.EmploymentDays, h.MonthsBalance, p.ApprovalResult, p.RiskCategory
+                FROM approval__prediction p
+                JOIN applicant__details d ON p.ApplicantID = d.ApplicantID
+                LEFT JOIN credit__history h ON d.ApplicantID = h.ApplicantID
+                ORDER BY p.PredictionID DESC
+            """
+            cursor.execute(query)
+            rows = cursor.fetchall()
+            conn.close()
+        except Exception as e:
+            print(f"Database query error: {str(e)}")
+            
+    # Format and append session state predictions (so they show up immediately on Streamlit Cloud!)
+    session_rows = []
+    if "history" in st.session_state:
+        for idx, item in enumerate(st.session_state.history):
+            temp_id = f"Session-{len(rows) + len(st.session_state.history) - idx}"
+            session_rows.append((
+                temp_id,
+                item["Gender"],
+                item["Income Type"],
+                item["Own Car"],
+                item["Own Realty"],
+                item["Income"],
+                item["Birth Days"],
+                item["Employment Days"],
+                item["Months Balance"],
+                item["Result"],
+                item["Risk"]
+            ))
+            
+    return session_rows + rows
 
 # RENDER MAIN TABS (Acts as your clickable Top Navigation links)
 tab1, tab2, tab3, tab4 = st.tabs([
@@ -379,6 +457,21 @@ with tab1:
                     risk = "High Risk"
                     risk_color = "#ef4444"
                     
+                # Log to session state history (guarantees immediate visibility in UI)
+                result_text = "Credit Card Approved" if prediction == 1 else "Credit Card Rejected"
+                st.session_state.history.insert(0, {
+                    "Gender": gender,
+                    "Income Type": income_type,
+                    "Own Car": own_car,
+                    "Own Realty": own_realty,
+                    "Income": income,
+                    "Birth Days": int(abs(age) * 365.25),
+                    "Employment Days": int(abs(employed) * 365.25),
+                    "Months Balance": -int(loans),
+                    "Result": result_text,
+                    "Risk": risk
+                })
+                
                 # Save calculation to local database (for local run)
                 try:
                     conn = sqlite3.connect("instance/creditcard.db")
@@ -400,7 +493,6 @@ with tab1:
                         'No Overdue' if emi_pastdues == 0 else f"{int(emi_pastdues)} months past due"
                     ))
                     
-                    result_text = "Credit Card Approved" if prediction == 1 else "Credit Card Rejected"
                     cursor.execute("""
                         INSERT INTO approval__prediction (ApplicantID, ModelID, ApprovalResult, RiskCategory, DateCalculated)
                         VALUES (?, 1, ?, ?, datetime('now'))
@@ -553,8 +645,9 @@ with tab3:
         """, unsafe_allow_html=True)
         
         st.markdown("<h3 style='text-align: center; margin-bottom: 1.5rem;'>Performance Visualization</h3>", unsafe_allow_html=True)
-        if os.path.exists("static/images/model_comparison.png"):
-            st.image("static/images/model_comparison.png", use_container_width=True)
+        chart_path = os.path.join(os.path.dirname(__file__), "static", "images", "model_comparison.png")
+        if os.path.exists(chart_path):
+            st.image(chart_path, use_container_width=True)
         else:
             st.write("Comparison chart image not found.")
 
