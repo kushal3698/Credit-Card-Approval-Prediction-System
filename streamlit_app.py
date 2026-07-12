@@ -536,23 +536,21 @@ with tab2:
         db_rows = load_db_predictions()
         
         if db_rows:
-            html_table = """
-            <div class="card" style="padding: 1.5rem; overflow-x: auto;">
-                <h3 style="margin-bottom: 1.5rem; text-align: center;">Past Calculations Log</h3>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Applicant Details</th>
-                            <th>Annual Income</th>
-                            <th>Age / Employed</th>
-                            <th>Pastdues (Months)</th>
-                            <th>Result</th>
-                            <th>Risk Level</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-            """
+            html_table = """<div class="card" style="padding: 1.5rem; overflow-x: auto;">
+<h3 style="margin-bottom: 1.5rem; text-align: center;">Past Calculations Log</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Applicant Details</th>
+<th>Annual Income</th>
+<th>Age / Employed</th>
+<th>Pastdues (Months)</th>
+<th>Result</th>
+<th>Risk Level</th>
+</tr>
+</thead>
+<tbody>"""
             
             for row in db_rows:
                 pred_id, gender_val, inc_type, own_car_val, own_realty_val, inc_total, birth_days, emp_days, months_bal, app_res, risk_cat = row
@@ -574,27 +572,23 @@ with tab2:
                 
                 display_id = str(pred_id) if str(pred_id).startswith("#") else f"#{pred_id}"
                 
-                html_table += f"""
-                <tr>
-                    <td style="font-weight:bold; color:#9ca3af;">{display_id}</td>
-                    <td>{details}</td>
-                    <td style="font-weight:600;">{income_str}</td>
-                    <td>
-                        <div>{age_val}</div>
-                        <div style="font-size:0.85rem; color:#9ca3af;">{employed_val}</div>
-                    </td>
-                    <td style="text-align:center; font-weight:600;">{past_dues_count}</td>
-                    <td>{result_badge}</td>
-                    <td>{risk_span}</td>
-                </tr>
-                """
+                html_table += f"""<tr>
+<td style="font-weight:bold; color:#9ca3af;">{display_id}</td>
+<td>{details}</td>
+<td style="font-weight:600;">{income_str}</td>
+<td>
+<div>{age_val}</div>
+<div style="font-size:0.85rem; color:#9ca3af;">{employed_val}</div>
+</td>
+<td style="text-align:center; font-weight:600;">{past_dues_count}</td>
+<td>{result_badge}</td>
+<td>{risk_span}</td>
+</tr>"""
                 
-            html_table += """
-                    </tbody>
-                </table>
-            </div>
-            """
-            st.markdown(textwrap.dedent(html_table), unsafe_allow_html=True)
+            html_table += """</tbody>
+</table>
+</div>"""
+            st.markdown(html_table, unsafe_allow_html=True)
         else:
             st.markdown("""
             <div class="card" style="text-align:center; padding: 3rem 1rem;">
