@@ -2,7 +2,15 @@
 
 This project implements an end-to-end automated machine learning pipeline and a interactive web application to predict whether a credit card application should be approved or rejected.
 
-The system connects a Flask-based frontend dashboard with a scikit-learn classification model and logs all prediction histories into a local SQLite database, as well as providing integration to deploy the model live on **IBM Watson Machine Learning**.
+The system connects a Flask/Streamlit-based frontend dashboard with a scikit-learn classification model and logs all prediction histories into a local SQLite database, as well as providing integration to deploy the model live on **IBM Watson Machine Learning**.
+
+---
+
+## 🚀 Live Demo on Streamlit Cloud
+
+The application is deployed and accessible live:
+* **[Live Streamlit Dashboard](https://kushal3698-credit-card-approval-prediction-system.streamlit.app/)**
+* *(Alternative Link: [Streamlit Share](https://share.streamlit.io/kushal3698/Credit-Card-Approval-Prediction-System/main/streamlit_app.py))*
 
 ---
 
@@ -73,12 +81,21 @@ Promote the model to your IBM Cloud deployment space:
 python deploy_wml.py
 ```
 
-### 5. Launch the Local Web Dashboard
-Start the Flask development server:
-```bash
-python app.py
-```
-Open **[http://127.0.0.1:5000](http://127.0.0.1:5000)** in your web browser to access the credit calculator!
+### 5. Launch the Local Web Dashboards
+
+You can launch either the Flask Web Dashboard or the Streamlit Interactive App:
+
+* **Flask Dashboard**:
+  ```bash
+  python app.py
+  ```
+  Open **[http://127.0.0.1:5000](http://127.0.0.1:5000)** in your browser.
+
+* **Streamlit App**:
+  ```bash
+  streamlit run streamlit_app.py
+  ```
+  Open **[http://localhost:8501](http://localhost:8501)** in your browser.
 
 ---
 
