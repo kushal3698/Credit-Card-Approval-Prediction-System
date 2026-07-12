@@ -19,7 +19,7 @@ st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
     
-    /* Hide Streamlit default branding & menus */
+    /* Hide Streamlit default branding, sidebar & menus */
     #MainMenu {visibility: hidden;}
     header {visibility: hidden;}
     footer {visibility: hidden;}
@@ -31,7 +31,7 @@ st.markdown("""
         color: #c5d1e8 !important;
     }
     
-    /* Navigation Bar */
+    /* Navigation Bar Container */
     .nav-container {
         display: flex;
         justify-content: space-between;
@@ -40,10 +40,7 @@ st.markdown("""
         background: rgba(13, 22, 37, 0.7);
         backdrop-filter: blur(10px);
         border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        margin-bottom: 2rem;
-        position: sticky;
-        top: 0;
-        z-index: 999;
+        margin-bottom: 1rem;
     }
     
     .nav-logo {
@@ -51,6 +48,35 @@ st.markdown("""
         font-size: 1.5rem;
         font-weight: 700;
         text-decoration: none;
+    }
+    
+    /* Custom Horizontal Tabs Styling to match Flask navbar links */
+    div[data-testid="stTabs"] {
+        background: transparent !important;
+        border-bottom: 1px solid rgba(255,255,255,0.05) !important;
+        margin-bottom: 2rem !important;
+        display: flex;
+        justify-content: center;
+    }
+    
+    button[data-baseweb="tab"] {
+        color: #9ca3af !important;
+        font-size: 1rem !important;
+        font-weight: 500 !important;
+        background: none !important;
+        border: none !important;
+        padding: 10px 24px !important;
+        font-family: 'Outfit', sans-serif !important;
+        transition: color 0.2s ease-in-out !important;
+    }
+    
+    button[data-baseweb="tab"]:hover {
+        color: #ffffff !important;
+    }
+    
+    button[aria-selected="true"] {
+        color: #0090ff !important;
+        border-bottom: 2px solid #0090ff !important;
     }
     
     /* Form Inputs Custom Styling */
@@ -115,20 +141,22 @@ st.markdown("""
         font-weight: 600;
         border-bottom: 2px solid #1f2937;
         padding: 1rem 0.5rem !important;
+        text-align: left;
     }
     td {
         padding: 1rem 0.5rem !important;
         border-bottom: 1px solid #1f2937;
         vertical-align: middle;
+        text-align: left;
     }
 </style>
 """, unsafe_allow_html=True)
 
-# Navigation Bar Layout
+# Navigation Bar Brand Layout
 st.markdown("""
 <div class="nav-container">
     <a href="#" class="nav-logo">SmartBridge</a>
-    <div style="font-size: 0.95rem; color: #9ca3af;">Credit Card Approval Prediction Dashboard</div>
+    <div style="font-size: 0.95rem; color: #9ca3af;">Credit Card Approval Prediction System</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -235,22 +263,16 @@ def load_db_predictions():
         print(f"Database error: {str(e)}")
         return []
 
-# Sidebar Navigation styled horizontally
-page = st.sidebar.radio("Navigation", ["Prediction Form", "Prediction History", "Model Metrics", "Watson ML Status"])
+# RENDER MAIN TABS (Acts as your clickable Top Navigation links)
+tab1, tab2, tab3, tab4 = st.tabs([
+    "Prediction Form", 
+    "Prediction History", 
+    "Model Metrics", 
+    "Watson ML Status"
+])
 
-# CSS to style sidebar choices and hide default header
-st.markdown("""
-<style>
-    /* Styling Streamlit sidebar navigation choices */
-    div[data-testid="stSidebar"] {
-        background-color: #0b0f17 !important;
-        border-right: 1px solid #1f2937 !important;
-    }
-</style>
-""", unsafe_allow_html=True)
-
-# ----------------- PAGE 1: PREDICTION FORM -----------------
-if page == "Prediction Form":
+# ----------------- SECTION 1: PREDICTION FORM -----------------
+with tab1:
     st.markdown("<h2 style='text-align: center; margin-bottom: 2rem;'>Credit Card Approval Prediction</h2>", unsafe_allow_html=True)
     
     col_left, col_mid, col_right = st.columns([1, 4, 1])
@@ -287,7 +309,6 @@ if page == "Prediction Form":
             if model_data is None and not watson_configured:
                 st.error("Error: Neither Watson ML Cloud nor a local fallback model (`model.pkl`) was found. Please check configurations.")
             else:
-                # Map values back to encoded floats
                 gender_encoded = 1.0 if gender == "Male" else 0.0
                 car_encoded = 1.0 if own_car == "Yes" else 0.0
                 realty_encoded = 1.0 if own_realty == "Yes" else 0.0
@@ -314,7 +335,6 @@ if page == "Prediction Form":
                     float(loans)
                 ]
                 
-                # Predict
                 prediction = predict_wml(input_vector)
                 
                 if prediction is None:
@@ -324,7 +344,6 @@ if page == "Prediction Form":
                     else:
                         prediction = None
                 
-                # Risk Mapping
                 if emi_pastdues == 0:
                     risk = "Low Risk"
                     risk_color = "#10b981"
@@ -335,12 +354,10 @@ if page == "Prediction Form":
                     risk = "High Risk"
                     risk_color = "#ef4444"
                     
-                # Save calculation to local SQLite database if running locally
+                # Save calculation to local database (for local run)
                 try:
                     conn = sqlite3.connect("instance/creditcard.db")
                     cursor = conn.cursor()
-                    
-                    # 1. Insert applicant details
                     cursor.execute("""
                         INSERT INTO applicant__details (UserID, Gender, OwnCar, OwnRealty, IncomeTotal, IncomeType, EducationType, FamilyStatus, HousingType, BirthDays, EmploymentDays, ChildrenCount, FamilyMembersCount)
                         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
@@ -350,7 +367,6 @@ if page == "Prediction Form":
                     ))
                     applicant_id = cursor.lastrowid
                     
-                    # 2. Insert credit record representation
                     cursor.execute("""
                         INSERT INTO credit__history (ApplicantID, MonthsBalance, PaymentStatus, OverdueStatus)
                         VALUES (?, ?, ?, ?)
@@ -359,7 +375,6 @@ if page == "Prediction Form":
                         'No Overdue' if emi_pastdues == 0 else f"{int(emi_pastdues)} months past due"
                     ))
                     
-                    # 3. Insert prediction results
                     result_text = "Credit Card Approved" if prediction == 1 else "Credit Card Rejected"
                     cursor.execute("""
                         INSERT INTO approval__prediction (ApplicantID, ModelID, ApprovalResult, RiskCategory, DateCalculated)
@@ -369,9 +384,8 @@ if page == "Prediction Form":
                     conn.commit()
                     conn.close()
                 except Exception as e:
-                    print(f"Skipped database logging: {str(e)}")
+                    pass
                 
-                # Output Results Card
                 st.markdown("<br>", unsafe_allow_html=True)
                 if prediction == 1:
                     st.markdown(f"""
@@ -390,8 +404,8 @@ if page == "Prediction Form":
                     </div>
                     """, unsafe_allow_html=True)
 
-# ----------------- PAGE 2: PREDICTION HISTORY -----------------
-elif page == "Prediction History":
+# ----------------- SECTION 2: PREDICTION HISTORY -----------------
+with tab2:
     st.markdown("<h2 style='text-align: center; margin-bottom: 2rem;'>Prediction History</h2>", unsafe_allow_html=True)
     
     col_left, col_mid, col_right = st.columns([1, 10, 1])
@@ -421,14 +435,12 @@ elif page == "Prediction History":
             for row in db_rows:
                 pred_id, gender_val, inc_type, own_car_val, own_realty_val, inc_total, birth_days, emp_days, months_bal, app_res, risk_cat = row
                 
-                # Parse Details
                 details = f"<div style='font-weight:600;'>{gender_val} | {inc_type}</div><div style='font-size:0.85rem; color:#9ca3af;'>Car: {own_car_val} | Realty: {own_realty_val}</div>"
                 income_str = f"${inc_total:,.2f}"
                 age_val = f"{(birth_days / 365.25):.1f} yrs old"
                 employed_val = f"{(emp_days / 365.25):.1f} yrs employed"
                 
                 past_dues_count = -months_bal if months_bal else 0
-                
                 result_badge = "<span class='badge-approved'>Approved</span>" if app_res == "Credit Card Approved" else "<span class='badge-rejected'>Rejected</span>"
                 
                 if risk_cat == "Low Risk":
@@ -466,8 +478,8 @@ elif page == "Prediction History":
             </div>
             """, unsafe_allow_html=True)
 
-# ----------------- PAGE 3: MODEL METRICS -----------------
-elif page == "Model Metrics":
+# ----------------- SECTION 3: MODEL METRICS -----------------
+with tab3:
     st.markdown("<h2 style='text-align: center; margin-bottom: 2rem;'>Model Performance & Comparison</h2>", unsafe_allow_html=True)
     
     col_left, col_mid, col_right = st.columns([1, 8, 1])
@@ -515,15 +527,14 @@ elif page == "Model Metrics":
         </div>
         """, unsafe_allow_html=True)
         
-        # Display visual plot
         st.markdown("<h3 style='text-align: center; margin-bottom: 1.5rem;'>Performance Visualization</h3>", unsafe_allow_html=True)
         if os.path.exists("static/images/model_comparison.png"):
             st.image("static/images/model_comparison.png", use_container_width=True)
         else:
             st.write("Comparison chart image not found.")
 
-# ----------------- PAGE 4: WATSON ML STATUS -----------------
-elif page == "Watson ML Status":
+# ----------------- SECTION 4: WATSON ML STATUS -----------------
+with tab4:
     st.markdown("<h2 style='text-align: center; margin-bottom: 2rem;'>IBM Watson Machine Learning Integration</h2>", unsafe_allow_html=True)
     
     col_left, col_mid, col_right = st.columns([1, 6, 1])
