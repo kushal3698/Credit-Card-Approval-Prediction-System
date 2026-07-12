@@ -174,24 +174,49 @@ model_data = load_model()
 def get_wml_config():
     apikey = None
     space_id = None
-    wml_url = "https://us-south.ml.cloud.ibm.com"
+    wml_url = None
     
+    # Try Streamlit secrets first
     try:
-        if "WATSON_APIKEY" in st.secrets:
-            apikey = st.secrets["WATSON_APIKEY"]
-        if "WATSON_SPACE_ID" in st.secrets:
-            space_id = st.secrets["WATSON_SPACE_ID"]
-        if "WATSON_URL" in st.secrets:
-            wml_url = st.secrets["WATSON_URL"]
+        # Check all common API Key configurations
+        for key in ["WATSON_APIKEY", "API_KEY", "WML_APIKEY", "apikey", "api_key"]:
+            if key in st.secrets:
+                apikey = st.secrets[key]
+                break
+        # Check all common Space ID configurations
+        for key in ["WATSON_SPACE_ID", "SPACE_ID", "WML_SPACE_ID", "space_id"]:
+            if key in st.secrets:
+                space_id = st.secrets[key]
+                break
+        # Check all common URL configurations
+        for key in ["WATSON_URL", "URL", "WML_URL", "wml_url", "CLOUD_URL"]:
+            if key in st.secrets:
+                wml_url = st.secrets[key]
+                break
     except Exception:
         pass
         
+    # Fallback to environment variables if still None
     if not apikey:
-        apikey = os.getenv("WATSON_APIKEY")
+        for key in ["WATSON_APIKEY", "API_KEY", "WML_APIKEY", "apikey", "api_key"]:
+            apikey = os.getenv(key)
+            if apikey:
+                break
+                
     if not space_id:
-        space_id = os.getenv("WATSON_SPACE_ID")
-    if wml_url == "https://us-south.ml.cloud.ibm.com":
-        wml_url = os.getenv("WATSON_URL", "https://us-south.ml.cloud.ibm.com")
+        for key in ["WATSON_SPACE_ID", "SPACE_ID", "WML_SPACE_ID", "space_id"]:
+            space_id = os.getenv(key)
+            if space_id:
+                break
+                
+    if not wml_url:
+        for key in ["WATSON_URL", "URL", "WML_URL", "wml_url", "CLOUD_URL"]:
+            wml_url = os.getenv(key)
+            if wml_url:
+                break
+                
+    if not wml_url:
+        wml_url = "https://us-south.ml.cloud.ibm.com"
         
     return apikey, space_id, wml_url.rstrip('/')
 
