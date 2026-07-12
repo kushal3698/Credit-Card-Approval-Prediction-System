@@ -5,6 +5,7 @@ import pandas as pd
 import os
 import requests
 import sqlite3
+import textwrap
 
 # Set page style and layout
 st.set_page_config(
@@ -505,21 +506,21 @@ with tab1:
                 
                 st.markdown("<br>", unsafe_allow_html=True)
                 if prediction == 1:
-                    st.markdown(f"""
+                    st.markdown(textwrap.dedent(f"""
                     <div style="background: #111827; border: 1px solid #1f2937; border-left: 5px solid #10b981; border-radius: 12px; padding: 2rem; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
                         <h2 style="color: #10b981 !important; margin-bottom: 0.5rem;">CREDIT CARD APPROVED</h2>
                         <p style="color: #c5d1e8; font-size: 1rem; max-width: 600px; margin: 0 auto 1.5rem auto;">Congratulations! Based on the model evaluation, the applicant's credit history and financial profile demonstrate low credit risk, qualifying them for approval.</p>
                         <p style="font-weight: 600;">Risk Category: <span style="color: {risk_color};">{risk}</span></p>
                     </div>
-                    """, unsafe_allow_html=True)
+                    """), unsafe_allow_html=True)
                 else:
-                    st.markdown(f"""
+                    st.markdown(textwrap.dedent(f"""
                     <div style="background: #111827; border: 1px solid #1f2937; border-left: 5px solid #ef4444; border-radius: 12px; padding: 2rem; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
                         <h2 style="color: #ef4444 !important; margin-bottom: 0.5rem;">CREDIT CARD REJECTED</h2>
                         <p style="color: #c5d1e8; font-size: 1rem; max-width: 600px; margin: 0 auto 1.5rem auto;">Unfortunately, the model evaluation has flagged this applicant profile as presenting an elevated credit risk based on past payment histories.</p>
                         <p style="font-weight: 600;">Risk Category: <span style="color: {risk_color};">{risk}</span></p>
                     </div>
-                    """, unsafe_allow_html=True)
+                    """), unsafe_allow_html=True)
 
 # ----------------- SECTION 2: PREDICTION HISTORY -----------------
 with tab2:
@@ -587,7 +588,7 @@ with tab2:
                 </table>
             </div>
             """
-            st.markdown(html_table, unsafe_allow_html=True)
+            st.markdown(textwrap.dedent(html_table), unsafe_allow_html=True)
         else:
             st.markdown("""
             <div class="card" style="text-align:center; padding: 3rem 1rem;">
@@ -671,7 +672,7 @@ with tab4:
                 </div>
             </div>
             """
-            st.markdown(status_container, unsafe_allow_html=True)
+            st.markdown(textwrap.dedent(status_container), unsafe_allow_html=True)
             st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/019f3715-1dbb-71b7-8809-c5fdf0338ac3/predictions", disabled=True)
             st.text_input("Active Space ID:", space_id, disabled=True)
         else:
@@ -684,7 +685,7 @@ with tab4:
                 </div>
             </div>
             """
-            st.markdown(status_container, unsafe_allow_html=True)
+            st.markdown(textwrap.dedent(status_container), unsafe_allow_html=True)
             st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/mock-id/predictions (Simulation)", disabled=True)
             st.text_input("Active Space ID:", "No space connected", disabled=True)
             
