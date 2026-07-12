@@ -595,6 +595,12 @@ with tab4:
             st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/mock-id/predictions (Simulation)", disabled=True)
             st.text_input("Active Space ID:", "No space connected", disabled=True)
             
+            try:
+                detected_keys = list(st.secrets.keys())
+            except Exception:
+                detected_keys = []
+            st.warning(f"⚠️ **Secrets Debugger:** Streamlit Cloud currently detects these keys in your dashboard secrets: `{detected_keys}`. (Make sure your secrets are saved in TOML format inside the Streamlit settings!).")
+            
         st.markdown("<br>", unsafe_allow_html=True)
         st.markdown("""
         <div class="card">
