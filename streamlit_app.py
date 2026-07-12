@@ -57,10 +57,34 @@ def load_model():
 
 model_data = load_model()
 
+def get_wml_config():
+    apikey = None
+    space_id = None
+    wml_url = "https://us-south.ml.cloud.ibm.com"
+    
+    # Try Streamlit secrets first
+    try:
+        if "WATSON_APIKEY" in st.secrets:
+            apikey = st.secrets["WATSON_APIKEY"]
+        if "WATSON_SPACE_ID" in st.secrets:
+            space_id = st.secrets["WATSON_SPACE_ID"]
+        if "WATSON_URL" in st.secrets:
+            wml_url = st.secrets["WATSON_URL"]
+    except Exception:
+        pass
+        
+    # Fallback to environment variables
+    if not apikey:
+        apikey = os.getenv("WATSON_APIKEY")
+    if not space_id:
+        space_id = os.getenv("WATSON_SPACE_ID")
+    if wml_url == "https://us-south.ml.cloud.ibm.com":
+        wml_url = os.getenv("WATSON_URL", "https://us-south.ml.cloud.ibm.com")
+        
+    return apikey, space_id, wml_url.rstrip('/')
+
 def predict_wml(features):
-    apikey = os.getenv('WATSON_APIKEY')
-    space_id = os.getenv('WATSON_SPACE_ID')
-    wml_url = os.getenv('WATSON_URL', 'https://us-south.ml.cloud.ibm.com').rstrip('/')
+    apikey, space_id, wml_url = get_wml_config()
     
     if not apikey or not space_id:
         return None  # Fallback to local model
@@ -277,8 +301,7 @@ with tab3:
     st.markdown("### IBM Watson Machine Learning Integration")
     
     # Connection details
-    apikey = os.getenv('WATSON_APIKEY')
-    space_id = os.getenv('WATSON_SPACE_ID')
+    apikey, space_id, wml_url = get_wml_config()
     watson_configured = bool(apikey and space_id)
     
     if watson_configured:
@@ -287,7 +310,7 @@ with tab3:
             <span style="color:#00e676; font-weight:bold;">● Connected (Active)</span>
         </div>
         """, unsafe_allow_html=True)
-        st.text_input("Cloud Endpoint URL:", "https://eu-gb.ml.cloud.ibm.com/ml/v4/deployments/019f3715-1dbb-71b7-8809-c5fdf0338ac3/predictions", disabled=True)
+        st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/019f3715-1dbb-71b7-8809-c5fdf0338ac3/predictions", disabled=True)
         st.text_input("Active Space ID:", space_id, disabled=True)
     else:
         st.markdown("""
@@ -295,7 +318,7 @@ with tab3:
             <span style="color:orange; font-weight:bold;">● Local Simulation Mode</span>
         </div>
         """, unsafe_allow_html=True)
-        st.text_input("Cloud Endpoint URL:", "https://us-south.ml.cloud.ibm.com/ml/v4/deployments/mock-id/predictions (Simulation)", disabled=True)
+        st.text_input("Cloud Endpoint URL:", f"{wml_url}/ml/v4/deployments/mock-id/predictions (Simulation)", disabled=True)
         st.text_input("Active Space ID:", "No space connected", disabled=True)
         
     st.markdown("""
